@@ -96,6 +96,18 @@ class ReindentFilter:
                 tidx += 1
             tidx, token = tlist.token_next_by(t=ttypes, idx=tidx)
 
+    def _convert_tabs_to_spaces(self, tlist):
+        """Convert tabs to spaces in all tokens."""
+        for token in tlist.tokens:
+            if hasattr(token, 'value') and isinstance(token.value, str):
+                if '\t' in token.value:
+                    # Convert tabs to spaces using the configured width
+                    token.value = token.value.expandtabs(self.width)
+            
+            # Recursively process sublists
+            if hasattr(token, 'tokens') and token.tokens:
+                self._convert_tabs_to_spaces(token)
+
     def _process(self, tlist):
         func_name = f'_process_{type(tlist).__name__}'
         func = getattr(self, func_name.lower(), self._process_default)
@@ -237,6 +249,10 @@ class ReindentFilter:
 
     def process(self, stmt):
         self._curr_stmt = stmt
+        
+        # Convert tabs to spaces before processing
+        self._convert_tabs_to_spaces(stmt)
+        
         self._process(stmt)
 
         if self._last_stmt is not None:

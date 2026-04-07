@@ -74,6 +74,34 @@ class StripCommentsFilter:
             # "SQL-Hint" and has to be skipped
             tidx, token = get_next_comment(idx=tidx)
 
+        # Handle line comments (--) that might not be properly tokenized as comments
+        StripCommentsFilter._strip_line_comments(tlist)
+
+    @staticmethod
+    def _strip_line_comments(tlist):
+        """Strip line comments that start with -- and are not SQL hints."""
+        for i, token in enumerate(tlist.tokens[:]):
+            if token.ttype in (T.Comment.Single, T.Comment.Single.Hint):
+                # Already handled by main comment processing
+                continue
+            
+            # Check if this is a line comment that wasn't properly tokenized
+            if hasattr(token, 'value') and isinstance(token.value, str):
+                lines = token.value.split('\n')
+                new_lines = []
+                
+                for line in lines:
+                    # Find -- comments but preserve SQL hints (--+ or /*+ style)
+                    comment_match = re.search(r'--(?!\+)', line)
+                    if comment_match:
+                        # Keep everything before the comment
+                        line = line[:comment_match.start()].rstrip()
+                    new_lines.append(line)
+                
+                new_value = '\n'.join(new_lines)
+                if new_value != token.value:
+                    token.value = new_value
+
     def process(self, stmt):
         [self.process(sgroup) for sgroup in stmt.get_sublists()]
         StripCommentsFilter._process(stmt)
