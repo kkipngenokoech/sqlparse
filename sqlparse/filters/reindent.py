@@ -26,6 +26,21 @@ class ReindentFilter:
         self._last_stmt = None
         self._last_func = None
 
+    def _normalize_tabs(self, tlist):
+        """Convert tabs to spaces in all tokens."""
+        for token in tlist.tokens:
+            if hasattr(token, 'tokens') and token.tokens:
+                self._normalize_tabs(token)
+            elif token.is_whitespace and '\t' in token.value:
+                # Convert tabs to spaces, preserving newlines
+                lines = token.value.split('\n')
+                normalized_lines = []
+                for line in lines:
+                    # Replace tabs with appropriate number of spaces
+                    normalized_line = line.expandtabs(self.width)
+                    normalized_lines.append(normalized_line)
+                token.value = '\n'.join(normalized_lines)
+
     def _flatten_up_to_token(self, token):
         """Yields all tokens up to token but excluding current."""
         if token.is_group:
@@ -237,6 +252,10 @@ class ReindentFilter:
 
     def process(self, stmt):
         self._curr_stmt = stmt
+        
+        # Normalize tabs to spaces first
+        self._normalize_tabs(stmt)
+        
         self._process(stmt)
 
         if self._last_stmt is not None:
