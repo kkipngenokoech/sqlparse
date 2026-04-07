@@ -104,11 +104,11 @@ class Lexer:
         else:
             return tokens.Name, value
 
-    def get_tokens(self, text, encoding=None):
+    def get_tokens(self, text, encoding=None, include_positions=False):
         """
         Return an iterable of (tokentype, value) pairs generated from
-        `text`. If `unfiltered` is set to `True`, the filtering mechanism
-        is bypassed even if filters are defined.
+        `text`. If `include_positions` is True, return 3-tuples of
+        (tokentype, value, position) instead.
 
         Also preprocess the text, i.e. expand tabs and strip it if
         wanted and applies registered filters.
@@ -142,14 +142,24 @@ class Lexer:
                 if not m:
                     continue
                 elif isinstance(action, tokens._TokenType):
-                    yield action, m.group()
+                    if include_positions:
+                        yield action, m.group(), pos
+                    else:
+                        yield action, m.group()
                 elif action is keywords.PROCESS_AS_KEYWORD:
-                    yield self.is_keyword(m.group())
+                    ttype, value = self.is_keyword(m.group())
+                    if include_positions:
+                        yield ttype, value, pos
+                    else:
+                        yield ttype, value
 
                 consume(iterable, m.end() - pos - 1)
                 break
             else:
-                yield tokens.Error, char
+                if include_positions:
+                    yield tokens.Error, char, pos
+                else:
+                    yield tokens.Error, char
 
 
 def tokenize(sql, encoding=None):
@@ -159,3 +169,12 @@ def tokenize(sql, encoding=None):
     of ``(token type, value)`` items.
     """
     return Lexer.get_default_instance().get_tokens(sql, encoding)
+
+
+def tokenize_with_positions(sql, encoding=None):
+    """Tokenize sql with position information.
+
+    Tokenize *sql* using the :class:`Lexer` and return a 3-tuple stream
+    of ``(token type, value, position)`` items.
+    """
+    return Lexer.get_default_instance().get_tokens(sql, encoding, include_positions=True)

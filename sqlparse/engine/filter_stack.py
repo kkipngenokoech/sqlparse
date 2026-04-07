@@ -26,9 +26,13 @@ class FilterStack:
     def enable_grouping(self):
         self._grouping = True
 
-    def run(self, sql, encoding=None):
+    def run(self, sql, encoding=None, include_positions=False):
         try:
-            stream = lexer.tokenize(sql, encoding)
+            if include_positions:
+                stream = lexer.tokenize_with_positions(sql, encoding)
+            else:
+                stream = lexer.tokenize(sql, encoding)
+            
             # Process token stream
             for filter_ in self.preprocess:
                 stream = filter_.process(stream)

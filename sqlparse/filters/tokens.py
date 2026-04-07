@@ -16,10 +16,20 @@ class _CaseFilter:
         self.convert = getattr(str, case)
 
     def process(self, stream):
-        for ttype, value in stream:
+        for token in stream:
+            if len(token) == 2:
+                ttype, value = token
+                position = None
+            else:
+                ttype, value, position = token
+            
             if ttype in self.ttype:
                 value = self.convert(value)
-            yield ttype, value
+            
+            if position is not None:
+                yield ttype, value, position
+            else:
+                yield ttype, value
 
 
 class KeywordCaseFilter(_CaseFilter):
@@ -30,10 +40,20 @@ class IdentifierCaseFilter(_CaseFilter):
     ttype = T.Name, T.String.Symbol
 
     def process(self, stream):
-        for ttype, value in stream:
+        for token in stream:
+            if len(token) == 2:
+                ttype, value = token
+                position = None
+            else:
+                ttype, value, position = token
+            
             if ttype in self.ttype and value.strip()[0] != '"':
                 value = self.convert(value)
-            yield ttype, value
+            
+            if position is not None:
+                yield ttype, value, position
+            else:
+                yield ttype, value
 
 
 class TruncateStringFilter:
@@ -42,9 +62,18 @@ class TruncateStringFilter:
         self.char = char
 
     def process(self, stream):
-        for ttype, value in stream:
+        for token in stream:
+            if len(token) == 2:
+                ttype, value = token
+                position = None
+            else:
+                ttype, value, position = token
+            
             if ttype != T.Literal.String.Single:
-                yield ttype, value
+                if position is not None:
+                    yield ttype, value, position
+                else:
+                    yield ttype, value
                 continue
 
             if value[:2] == "''":
@@ -56,4 +85,8 @@ class TruncateStringFilter:
 
             if len(inner) > self.width:
                 value = ''.join((quote, inner[:self.width], self.char, quote))
-            yield ttype, value
+            
+            if position is not None:
+                yield ttype, value, position
+            else:
+                yield ttype, value
