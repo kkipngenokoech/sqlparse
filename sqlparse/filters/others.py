@@ -74,6 +74,39 @@ class StripCommentsFilter:
             # "SQL-Hint" and has to be skipped
             tidx, token = get_next_comment(idx=tidx)
 
+        # Handle single-line comments (-- comments) that might not be wrapped in Comment groups
+        tidx = 0
+        while tidx < len(tlist.tokens):
+            token = tlist.tokens[tidx]
+            if token.ttype in (T.Comment.Single, T.Comment.Single.Hint):
+                # Skip SQL hints
+                if token.ttype == T.Comment.Single.Hint:
+                    tidx += 1
+                    continue
+                    
+                pidx, prev_ = tlist.token_prev(tidx, skip_ws=False)
+                nidx, next_ = tlist.token_next(tidx, skip_ws=False)
+                
+                # Check if we need to preserve line breaks
+                m = re.search(r'([\r\n]+) *$', token.value)
+                if m is not None:
+                    # Replace with newline token to preserve line structure
+                    tlist.tokens[tidx] = sql.Token(T.Whitespace.Newline, m.groups()[0])
+                else:
+                    # Remove the comment token entirely
+                    if (
+                        prev_ is None or next_ is None
+                        or prev_.is_whitespace or prev_.match(T.Punctuation, '(')
+                        or next_.is_whitespace or next_.match(T.Punctuation, ')')
+                    ):
+                        # Just remove the token
+                        tlist.tokens.remove(token)
+                        tidx -= 1
+                    else:
+                        # Replace with a space to maintain valid SQL
+                        tlist.tokens[tidx] = sql.Token(T.Whitespace, ' ')
+            tidx += 1
+
     def process(self, stmt):
         [self.process(sgroup) for sgroup in stmt.get_sublists()]
         StripCommentsFilter._process(stmt)

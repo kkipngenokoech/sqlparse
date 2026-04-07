@@ -96,7 +96,23 @@ class ReindentFilter:
                 tidx += 1
             tidx, token = tlist.token_next_by(t=ttypes, idx=tidx)
 
+    def _normalize_whitespace(self, tlist):
+        """Convert tabs to spaces in whitespace tokens."""
+        for token in tlist.tokens:
+            if token.is_whitespace and '\t' in token.value:
+                # Replace tabs with spaces, preserving newlines
+                lines = token.value.split('\n')
+                normalized_lines = []
+                for line in lines:
+                    # Convert tabs to spaces (assuming tab width of 4 for conversion)
+                    normalized_line = line.replace('\t', self.char * 4)
+                    normalized_lines.append(normalized_line)
+                token.value = '\n'.join(normalized_lines)
+
     def _process(self, tlist):
+        # Normalize whitespace first to convert tabs to spaces
+        self._normalize_whitespace(tlist)
+        
         func_name = f'_process_{type(tlist).__name__}'
         func = getattr(self, func_name.lower(), self._process_default)
         func(tlist)
